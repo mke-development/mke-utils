@@ -8,6 +8,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlinx.serialization.core)
+                api(libs.ktor.openapi.schema)
             }
         }
 
@@ -19,9 +20,18 @@ kotlin {
 
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.ktor.server.core)
-                implementation(libs.ktor.openapi.tools.openapi)
-                implementation(libs.swagger.models)
+                api(libs.ktor.server.routing.openapi)
                 implementation(libs.raysmith.utils)
+            }
+        }
+
+        jvmTest {
+            dependencies {
+                implementation(projects.ktorOpenapi)
+                implementation(libs.kotest)
+                implementation(libs.ktor.server.test.host)
+                implementation(libs.ktor.server.swagger)
+                implementation(libs.log4j.slf4j2.impl)
             }
         }
     }

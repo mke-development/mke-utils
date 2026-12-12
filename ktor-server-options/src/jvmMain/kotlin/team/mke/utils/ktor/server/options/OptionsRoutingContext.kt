@@ -1,14 +1,13 @@
 package team.mke.utils.ktor.server.options
 
-import io.github.smiley4.ktoropenapi.get
-import io.github.smiley4.ktoropenapi.post
-import io.github.smiley4.ktoropenapi.put
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.server.routing.openapi.describe
 import io.ktor.util.reflect.*
+import io.ktor.utils.io.ExperimentalKtorApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.ContextualSerializer
@@ -22,7 +21,6 @@ import ru.raysmith.utils.wrap
 import team.mke.utils.ktor.openapi.Method
 import team.mke.utils.ktor.openapi.OpenApiRouteBlock
 import team.mke.utils.ktor.server.ext.respondError
-import team.mke.utils.model.ErrorDTO
 import team.mke.utils.model.OptionValue
 import kotlin.jvm.internal.MutablePropertyReference0
 import kotlin.reflect.KMutableProperty
@@ -59,7 +57,7 @@ class OptionsRoutingContext(
     ) = setup(property, docs.Get, docs.Put, docs.Test, mutex, path, returnOnLocked, serializer, test, onUpdate, checkAccess, verification)
 
     context(route: Route, config: OptionsPluginConfiguration)
-    @OptIn(ExperimentalSerializationApi::class)
+    @OptIn(ExperimentalSerializationApi::class, ExperimentalKtorApi::class)
     @Suppress("UNCHECKED_CAST")
     inline fun <reified T : Any?> setup(
         property: KMutableProperty<T>,
@@ -120,7 +118,7 @@ class OptionsRoutingContext(
 
             handler.register(path)
 
-            get(docsGet) {
+            get {
                 if (handler.checkAccess != null && !handler.checkAccess.invoke(call)) {
                     call.respondError(
                         message = "Доступ запрещен",
@@ -134,9 +132,9 @@ class OptionsRoutingContext(
                     serializer = OptionValue.serializer(serializer),
                     value = handler.get() as OptionValue<T & Any>
                 ))
-            }
+            }.describe(docsGet)
 
-            put(docsPut) {
+            put {
                 if (handler.checkAccess != null && !handler.checkAccess.invoke(call)) {
                     call.respondError(
                         message = "Доступ запрещен",
@@ -184,10 +182,10 @@ class OptionsRoutingContext(
 
                     call.respond(HttpStatusCode.OK)
                 }
-            }
+            }.describe(docsPut)
 
             if (test != null) {
-                post("/test", docsTest ?: {}) {
+                post("/test") {
                     if (handler.checkAccess != null && !handler.checkAccess.invoke(call)) {
                         call.respondError(
                             message = "Доступ запрещен",
@@ -200,7 +198,7 @@ class OptionsRoutingContext(
                     val body = call.receiveNullable<T>()
                     test(body)
                     call.respond(HttpStatusCode.OK)
-                }
+                }.describe(docsTest ?: {})
             }
         }
     }

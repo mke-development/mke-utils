@@ -20,7 +20,6 @@ kotlin {
 
                 api(libs.ktor.server.core)
                 api(libs.raysmith.exposedOption)
-                api(libs.kenerator.core)
                 implementation(libs.raysmith.utils)
             }
         }
@@ -34,6 +33,7 @@ kotlin {
                 implementation(libs.ktor.client.contentNegotiation)
                 implementation(libs.ktor.server.contentNegotiation)
                 implementation(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.ktor.server.swagger)
             }
         }
     }

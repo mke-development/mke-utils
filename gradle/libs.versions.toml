@@ -9,7 +9,6 @@ testcontainers-bom = "2.0.5"
 mariadb-connector = "4.0.0"
 icu4j = "79.1"
 javax-mail = "1.6.2"
-kenerator = "2.7.2"
 kotest = "6.2.6"
 kotest-html-reporter = "0.8.2"
 kotlin = "2.4.21"
@@ -17,8 +16,7 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
 kotlinx-serialization = "1.12.0"
 kover = "0.9.11"
-ktor = "3.6.1"
-ktor-openapi-tools = "5.7.0"
+ktor = "3.6.2"
 log4j = "2.24.3"
 markdown = "0.7.18"
 mockk = "1.14.12"
@@ -27,7 +25,6 @@ publish = "0.37.0"
 reflections = "0.10.2"
 sentry = "8.63.0"
 slf4j = "2.0.20"
-swagger = "3.0.0"
 tika = "4.2.0"
 utils = "4.5.0"
 versions = "0.67.0"
@@ -50,23 +47,18 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-http = { module = "io.ktor:ktor-http", version.ref = "ktor" }
 ktor-io = { module = "io.ktor:ktor-io", version.ref = "ktor" }
+ktor-openapi-schema = { module = "io.ktor:ktor-openapi-schema", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-serialization-kotlinx-xml = { module = "io.ktor:ktor-serialization-kotlinx-xml", version.ref = "ktor" }
 ktor-server-contentNegotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-i18n = { module = "io.ktor:ktor-server-i18n", version.ref = "ktor" }
 ktor-server-openapi = { module = "io.ktor:ktor-server-openapi", version.ref = "ktor" }
+ktor-server-routing-openapi = { module = "io.ktor:ktor-server-routing-openapi", version.ref = "ktor" }
 ktor-server-status-pages = { module = "io.ktor:ktor-server-status-pages", version.ref = "ktor" }
+ktor-server-swagger = { module = "io.ktor:ktor-server-swagger", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 ktor-utils = { module = "io.ktor:ktor-utils", version.ref = "ktor" }
-
-kenerator-core = { module = "io.github.smiley4:schema-kenerator-core", version.ref = "kenerator" }
-kenerator-reflection = { module = "io.github.smiley4:schema-kenerator-reflection", version.ref = "kenerator" }
-kenerator-serialization = { module = "io.github.smiley4:schema-kenerator-serialization", version.ref = "kenerator" }
-kenerator-swagger = { module = "io.github.smiley4:schema-kenerator-swagger", version.ref = "kenerator" }
-ktor-openapi-tools-openapi = { module = "io.github.smiley4:ktor-openapi", version.ref = "ktor-openapi-tools" }
-ktor-openapi-tools-swagger = { module = "io.github.smiley4:ktor-swagger-ui", version.ref = "ktor-openapi-tools" }
-ktor-openapi-tools-redoc = { module = "io.github.smiley4:ktor-redoc", version.ref = "ktor-openapi-tools" }
 
 # database
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
@@ -88,8 +80,6 @@ xmlutil-serialization = { module = "io.github.pdvrieze.xmlutil:serialization", v
 javax-mail = { module = "com.sun.mail:javax.mail", version.ref = "javax-mail" }
 markdown = { module = "org.jetbrains:markdown", version.ref = "markdown" }
 reflections = { module = "org.reflections:reflections", version.ref = "reflections" }
-swagger-models = { module = "io.swagger.core.v3:swagger-models", version.ref = "swagger" }
-swagger-annotations = { module = "io.swagger.core.v3:swagger-annotations", version.ref = "swagger" }
 icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
 
 # apache

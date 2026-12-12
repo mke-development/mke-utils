@@ -9,10 +9,8 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.serialization.core)
                 implementation(libs.kotlinx.serialization.json)
-                implementation(libs.swagger.annotations)
                 implementation(libs.raysmith.utils)
-                implementation(libs.kenerator.core)
-                implementation(libs.ktor.server.openapi)
+                api(libs.ktor.openapi.schema)
                 api(libs.ktor.http)
             }
         }

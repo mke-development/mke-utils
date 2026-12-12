@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "team.mke"
-version = "4.0.0-rc9"
+version = "4.0.0-rc10"
 
 subprojects {
     val isCatalog = name == "catalog"

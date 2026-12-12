@@ -1,15 +1,17 @@
 package team.mke.utils.ktor.server.options
 
-import io.github.smiley4.ktoropenapi.config.RequestConfig
-import io.github.smiley4.ktoropenapi.config.ResponseConfig
-import io.github.smiley4.ktoropenapi.config.ResponsesConfig
-import io.github.smiley4.ktoropenapi.config.RouteConfig
-import io.github.smiley4.ktoropenapi.config.SchemaGenerator
-import io.github.smiley4.ktoropenapi.config.SimpleBodyConfig
 import io.ktor.http.HttpMethod
-import io.swagger.v3.oas.models.media.Schema
+import io.ktor.openapi.JsonSchema
+import io.ktor.openapi.JsonType
+import io.ktor.openapi.MediaType
+import io.ktor.openapi.ReferenceOr
+import io.ktor.openapi.RequestBody
+import io.ktor.openapi.Response
+import io.ktor.openapi.Responses
+import kotlinx.serialization.SerializationException
 import team.mke.utils.ktor.openapi.Method
 import team.mke.utils.ktor.openapi.OpenApiRouteBlock
+import team.mke.utils.ktor.openapi.example
 import team.mke.utils.ktor.openapi.ok
 import team.mke.utils.model.OptionValue
 import kotlin.reflect.typeOf
@@ -22,62 +24,53 @@ abstract class OptionMethodImpl : Method {
     var test: OpenApiRouteBlock? = null
 
     var tags = setOf(OptionTag)
-    var setupGet: RouteConfig.() -> Unit = {}
-    var setupPut: RouteConfig.() -> Unit = {}
-    var setupTest: RouteConfig.() -> Unit = {}
+    var setupGet: OpenApiRouteBlock = {}
+    var setupPut: OpenApiRouteBlock = {}
+    var setupTest: OpenApiRouteBlock = {}
 
-//    inline fun <reified T : Any?> getOptionValueSchema(schema: Schema<T>?): Schema<OptionValue<T>> {
-//        if (schema != null) {
-//            return Schema<OptionValue<T>>().apply {
-//                title = "OptionValue<${schema.title}>"
-//                description = "Представляет значение опции"
-//                types = setOf("object")
-//                properties = mapOf("value" to schema)
-//            }
-//        } else {
-//            return Schema<OptionValue<T>>().apply {
-//                name = "OptionValue"
-//                title = "OptionValue"
-//                description = "Представляет значение опции"
-//                types = setOf("object")
-//                properties = mapOf("value" to Schema<T>().apply {
-//                    description = "Значение опции"
-//                })
-//            }
-//        }
-//    }
-
-    inline fun <reified T : Any?> ResponseConfig.bodyFromSchemaOrType(
-        schema: Schema<T>?, noinline block: SimpleBodyConfig.() -> Unit = {}
+    inline fun <reified T : Any?> Response.Builder.bodyFromSchemaOrType(
+        schema: JsonSchema?,
+        noinline block: MediaType.Builder.() -> Unit = {},
     ) {
-        if (schema != null) {
-            val optionalValueSchema = Schema<OptionValue<T>>().apply {
-                title = schema.title?.let { "OptionValue<$it>" } ?: "OptionValue"
-                description = "Представляет значение опции"
-                types = setOf("object")
-                properties = mapOf("value" to schema)
+        val resolvedSchema = if (schema != null) {
+            JsonSchema(
+                title = schema.title?.let { "OptionValue<$it>" } ?: "OptionValue",
+                description = "Представляет значение опции",
+                type = JsonType.OBJECT,
+                properties = mapOf("value" to ReferenceOr.Value(schema)),
+            )
+        } else {
+            try {
+                buildSchema(typeOf<OptionValue<T>>())
+            } catch (_: SerializationException) {
+                JsonSchema(
+                    title = "OptionValue",
+                    description = "Представляет значение опции",
+                    type = JsonType.OBJECT,
+                    properties = mapOf("value" to ReferenceOr.Value(JsonSchema(description = "Значение опции"))),
+                )
             }
-            body(optionalValueSchema, block)
-        } else {
-            body<OptionValue<T>>(block)
+        }
+        content {
+            this.schema = resolvedSchema
+            block()
         }
     }
 
-    inline fun <reified T : Any?> RequestConfig.bodyFromSchemaOrType(
-        schema: Schema<T>?, noinline block: SimpleBodyConfig.() -> Unit = {}
+    inline fun <reified T : Any?> RequestBody.Builder.bodyFromSchemaOrType(
+        schema: JsonSchema?,
+        noinline block: MediaType.Builder.() -> Unit = {},
     ) {
-        if (schema != null) {
-            body(schema, block)
-        } else {
-            body<T>(block)
+        val resolvedSchema = schema ?: try {
+            buildSchema(typeOf<T>())
+        } catch (_: SerializationException) {
+            JsonSchema(description = "Значение опции")
+        }
+        content {
+            this.schema = resolvedSchema
+            block()
         }
     }
-
-//    inline fun <reified T : Any?> getValueSchema(schema: Schema<T>?): Schema<T> {
-//        return schema ?: Schema<T>().apply {
-//            description = "Значение опции"
-//        }
-//    }
 
     @JvmName("generateF")
     inline fun <reified T : Any?> generate(
@@ -85,23 +78,21 @@ abstract class OptionMethodImpl : Method {
         responseExample: Pair<String, T>,
         requestExample: Pair<String, T>,
         summary: String? = null,
-        crossinline setupGet: RouteConfig.() -> Unit = { this@OptionMethodImpl.setupGet(this) },
-        crossinline setupPut: RouteConfig.() -> Unit = { this@OptionMethodImpl.setupPut(this) },
+        crossinline setupGet: OpenApiRouteBlock = { this@OptionMethodImpl.setupGet(this) },
+        crossinline setupPut: OpenApiRouteBlock = { this@OptionMethodImpl.setupPut(this) },
         tags: Set<String> = this.tags,
-        schema: Schema<T>? = null,
-        crossinline response: ResponsesConfig.(method: HttpMethod) -> Unit = {}
+        schema: JsonSchema? = null,
+        crossinline response: Responses.Builder.(method: HttpMethod) -> Unit = {},
     ) {
-        val Get: OpenApiRouteBlock = {
+        val getBlock: OpenApiRouteBlock = {
             description = "Возвращает $name"
             this.summary = summary
-            this.tags = tags
+            tags.forEach { tag(it) }
 
-            response {
+            responses {
                 ok {
-                    bodyFromSchemaOrType(schema) {
-                        example(responseExample.first) {
-                            value = OptionValue(responseExample.second)
-                        }
+                    bodyFromSchemaOrType<T>(schema) {
+                        example(responseExample.first, OptionValue(responseExample.second))
                     }
                 }
                 response(HttpMethod.Get)
@@ -110,21 +101,19 @@ abstract class OptionMethodImpl : Method {
             setupGet()
         }
 
-        val Put: OpenApiRouteBlock = {
+        val putBlock: OpenApiRouteBlock = {
             description = "Устанавливает $name"
             this.summary = summary
-            this.tags = tags
+            tags.forEach { tag(it) }
 
-            request {
-                bodyFromSchemaOrType(schema) {
-                    required = true
-                    example(requestExample.first) {
-                        value = requestExample.second
-                    }
+            requestBody {
+                required = true
+                bodyFromSchemaOrType<T>(schema) {
+                    example(requestExample.first, requestExample.second)
                 }
             }
 
-            response {
+            responses {
                 ok()
                 response(HttpMethod.Put)
             }
@@ -132,32 +121,30 @@ abstract class OptionMethodImpl : Method {
             setupPut()
         }
 
-        generator = Get to Put
+        generator = getBlock to putBlock
     }
 
     @JvmName("testF")
     inline fun <reified T : Any?> test(
         description: String,
         requestExample: Pair<String, T>,
-        crossinline setup: RouteConfig.() -> Unit = { this@OptionMethodImpl.setupTest(this) },
+        crossinline setup: OpenApiRouteBlock = { this@OptionMethodImpl.setupTest(this) },
         tags: Set<String> = this.tags,
-        schema: Schema<T>? = null,
-        crossinline response: ResponsesConfig.(method: HttpMethod) -> Unit = {}
+        schema: JsonSchema? = null,
+        crossinline response: Responses.Builder.(method: HttpMethod) -> Unit = {},
     ) {
         test = {
             this.description = description
-            this.tags = tags
+            tags.forEach { tag(it) }
 
-            request {
-                bodyFromSchemaOrType(schema) {
-                    required = true
-                    example(requestExample.first) {
-                        value = requestExample.second
-                    }
+            requestBody {
+                required = true
+                bodyFromSchemaOrType<T>(schema) {
+                    example(requestExample.first, requestExample.second)
                 }
             }
 
-            response {
+            responses {
                 ok()
                 response(HttpMethod.Post)
             }

@@ -1,82 +1,90 @@
 package team.mke.utils.ktor.server.pagination
 
-import io.swagger.v3.oas.models.media.Schema
+import io.ktor.openapi.GenericElementWrapper
+import io.ktor.openapi.JsonSchema
+import io.ktor.openapi.JsonSchema.SchemaType
+import io.ktor.openapi.JsonSchemaInference
+import io.ktor.openapi.JsonType
+import io.ktor.openapi.KotlinxJsonSchemaInference
+import io.ktor.openapi.ReferenceOr
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.serializer
 import ru.raysmith.utils.orNotNull
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
+import kotlin.reflect.typeOf
 
 inline fun <reified T> PaginationDataSchema(
-    filedName: String? = null, entityFormat: String? = null, min: Int? = null, max: Int? = null, default: Int? = null
-) = Schema<PaginationData<T>>().apply {
-    types = setOf("object")
-    properties = mapOf(
-        "count" to Schema<Int>().apply {
-            types = setOf("integer")
-            format = "int32"
-            description = buildString {
-                append("Количество элементов на странице")
-                if (min orNotNull max orNotNull default) {
-                    append(". Диапазон и значение по умолчанию могут отличаться в зависимости от метода.")
-                }
-            }
-            if (min != null) {
-                minimum = BigDecimal(min)
-            }
-            if (max != null) {
-                maximum = BigDecimal(max)
-            }
-            if (default != null) {
-                setDefault(default)
-            }
-        },
-        "lastEntity" to Schema<Any>().apply {
-            types = setOf(when(T::class) {
-                String::class -> "string"
-                Int::class, Short::class, Byte::class, Long::class -> "integer"
-                Float::class, Double::class, BigDecimal::class -> "number"
-                Boolean::class -> "boolean"
-                LocalDate::class, LocalDateTime::class, ZonedDateTime::class -> "string"
-                else -> "any"
-            })
-            format = entityFormat ?: when(T::class) {
-                Int::class, Short::class, Byte::class -> "int32"
-                Long::class -> "int64"
-                LocalDate::class -> "dd.MM.yyyy"
-                LocalDateTime::class -> "dd.MM.yyyyTHH:mm:ss"
-                ZonedDateTime::class -> "dd.MM.yyyyTHH:mm:ss+hh:mm"
-                else -> null
-            }
+    filedName: String? = null,
+    entityFormat: String? = null,
+    min: Int? = null,
+    max: Int? = null,
+    default: Int? = null,
+    schemaInference: JsonSchemaInference = KotlinxJsonSchemaInference,
+): JsonSchema {
+    val base = schemaInference.buildSchema(typeOf<PaginationData<String>>())
+    val baseProps = base.properties.orEmpty().toMutableMap()
 
-            if (filedName == null) {
-                description = buildString {
-                    append("Значение последнего элемента на странице. ")
-                    append("Используется для получения следующей страницы, `null` для первой страницы. ")
-                    append("Может быть любого типа в зависимости от модели (см. общую информацию о пагинации)")
-                }
+    val countSchema = (baseProps["count"] as? ReferenceOr.Value)?.value ?: JsonSchema(type = JsonType.INTEGER)
+    baseProps["count"] = ReferenceOr.Value(
+        countSchema.copy(
+            description = if (min orNotNull max orNotNull default) {
+                countSchema.description
             } else {
-                description = "Значение поля '$filedName' последнего элемента с предыдущей страницы"
-            }
-        },
-        "lastSortedValue" to Schema<String>().apply {
-            types = setOf("string")
-            nullable = true
-            description = buildString {
-                append("Значение поля последнего элемента на странице, по которому происходит сортировка. ")
-                append("Используется для получения следующей страницы при использовании `sortBy`, ")
-                    .append("`null` для первой страницы.")
-            }
-        },
-        "sortBy" to Schema<String>().apply {
-            types = setOf("string")
-            nullable = true
-            description = "Поле, по которому происходит сортировка"
-        },
-        "sort" to Schema<String>().apply {
-            types = setOf("string")
-            enum = Sort.entries.map { it.name }
-            description = "Направление сортировки"
-        },
+                "Количество элементов на странице"
+            },
+            minimum = min?.toDouble(),
+            maximum = max?.toDouble(),
+            default = default?.let { GenericElementWrapper(it, Int.serializer()) },
+        )
+    )
+
+    val inferredEntity = if (T::class == Any::class) {
+        null
+    } else {
+        try {
+            schemaInference.buildSchema(typeOf<T>())
+        } catch (_: SerializationException) {
+            null
+        }
+    }
+
+    val lastEntityType: SchemaType? = when {
+        T::class == Any::class -> null
+        inferredEntity?.type != null -> inferredEntity.type
+        else -> when (T::class) {
+            String::class -> JsonType.STRING
+            Int::class, Short::class, Byte::class, Long::class -> JsonType.INTEGER
+            Float::class, Double::class, BigDecimal::class -> JsonType.NUMBER
+            Boolean::class -> JsonType.BOOLEAN
+            LocalDate::class, LocalDateTime::class, ZonedDateTime::class -> JsonType.STRING
+            else -> null
+        }
+    }
+    val lastEntityFormat = entityFormat ?: when (T::class) {
+        Int::class, Short::class, Byte::class -> "int32"
+        Long::class -> "int64"
+        LocalDate::class -> inferredEntity?.format ?: "dd.MM.yyyy"
+        LocalDateTime::class -> inferredEntity?.format ?: "dd.MM.yyyyTHH:mm:ss"
+        ZonedDateTime::class -> inferredEntity?.format ?: "dd.MM.yyyyTHH:mm:ss+hh:mm"
+        else -> inferredEntity?.format
+    }
+
+    val baseLastEntity = (baseProps["lastEntity"] as? ReferenceOr.Value)?.value ?: JsonSchema()
+    baseProps["lastEntity"] = ReferenceOr.Value(
+        baseLastEntity.copy(
+            type = lastEntityType,
+            format = lastEntityFormat,
+            description = filedName?.let {
+                "Значение поля '$it' последнего элемента с предыдущей страницы"
+            } ?: baseLastEntity.description,
+        )
+    )
+
+    return base.copy(
+        title = if (T::class == Any::class && filedName == null) "PaginationData" else null,
+        properties = baseProps,
     )
 }
