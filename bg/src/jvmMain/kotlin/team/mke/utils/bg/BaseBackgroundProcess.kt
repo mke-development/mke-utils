@@ -57,22 +57,21 @@ abstract class BaseBackgroundProcess(
         synchronized(mutex) {
             isReadyToRestart = false
         }
-        job = Background.scope.launch(handler + coroutineName) {
-            try {
-                run(force)
-                logger.debug("Background process '$name' [$id] completed")
-            } catch (e: Exception) {
-                crashInterceptor.intercept(e, logger, "Не удалось запустить фоновый процесс '$name' [$id]")
-            } finally {
-                synchronized(mutex) {
-                    if (restartOnFinish) {
-                        restart()
-                    } else {
-                        isReadyToRestart = true
-                    }
+
+        try {
+            run(force)
+            logger.debug("Background process '$name' [$id] completed")
+        } catch (e: Exception) {
+            crashInterceptor.intercept(e, logger, "Не удалось запустить фоновый процесс '$name' [$id]")
+        } finally {
+            synchronized(mutex) {
+                if (restartOnFinish) {
+                    restart()
+                } else {
+                    isReadyToRestart = true
                 }
-                if (iterations == 0) iterations++
             }
+            if (iterations == 0) iterations++
         }
     }
 
