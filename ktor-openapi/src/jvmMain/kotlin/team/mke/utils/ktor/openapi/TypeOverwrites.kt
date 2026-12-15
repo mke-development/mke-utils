@@ -8,7 +8,6 @@ import io.ktor.openapi.JsonSchemaInference
 import io.ktor.openapi.JsonType
 import io.ktor.openapi.KotlinxSerializerDefaultFormats
 import io.ktor.openapi.KotlinxSerializerJsonSchemaInference
-import io.ktor.openapi.ReferenceOr
 import io.ktor.server.application.Application
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.openapi.JsonSchemaAttributeKey
@@ -125,7 +124,7 @@ class MkeJsonSchemaInference(
         return postProcess(base, serializer.descriptor, serializer, type, visiting)
     }
 
-    @OptIn(ExperimentalSerializationApi::class, InternalSerializationApi::class)
+    @OptIn(ExperimentalSerializationApi::class)
     private fun postProcess(
         schema: JsonSchema,
         descriptor: SerialDescriptor,
@@ -241,21 +240,45 @@ class MkeJsonSchemaInference(
      * Converts internal `JsonGenericElement` wrappers created by Ktor's annotation parser into format-agnostic
      * [GenericElement] instances so that YAML serialization (`kaml`) succeeds alongside JSON.
      */
-    private fun JsonSchema.normalizeGenericElements(): JsonSchema = copy(
+    private fun JsonSchema.normalizeGenericElements(recurseChildren: Boolean = false): JsonSchema = copy(
         default = default?.normalizeElement(),
         example = example?.normalizeElement(),
         examples = examples?.mapNotNull { it.normalizeElement() },
         const = const?.normalizeElement(),
         enum = enum?.map { it?.normalizeElement() },
-        oneOf = oneOf?.map { ref -> ref.mapValue { it.normalizeGenericElements() } },
-        anyOf = anyOf?.map { ref -> ref.mapValue { it.normalizeGenericElements() } },
-        allOf = allOf?.map { ref -> ref.mapValue { it.normalizeGenericElements() } },
-        not = not?.mapValue { it.normalizeGenericElements() },
-        prefixItems = prefixItems?.map { ref -> ref.mapValue { it.normalizeGenericElements() } },
+        properties = if (recurseChildren) {
+            properties?.mapValues { (_, ref) -> ref.mapValue { it.normalizeGenericElements(recurseChildren = true) } }
+        } else {
+            properties
+        },
+        items = if (recurseChildren) {
+            items?.mapValue { it.normalizeGenericElements(recurseChildren = true) }
+        } else {
+            items
+        },
+        additionalProperties = if (recurseChildren) {
+            when (val ap = additionalProperties) {
+                is AdditionalProperties.PSchema -> AdditionalProperties.PSchema(
+                    ap.value.mapValue { it.normalizeGenericElements(recurseChildren = true) }
+                )
+                else -> ap
+            }
+        } else {
+            additionalProperties
+        },
+        oneOf = oneOf?.map { ref -> ref.mapValue { it.normalizeGenericElements(recurseChildren = true) } },
+        anyOf = anyOf?.map { ref -> ref.mapValue { it.normalizeGenericElements(recurseChildren = true) } },
+        allOf = allOf?.map { ref -> ref.mapValue { it.normalizeGenericElements(recurseChildren = true) } },
+        not = not?.mapValue { it.normalizeGenericElements(recurseChildren = true) },
+        prefixItems = prefixItems?.map { ref -> ref.mapValue { it.normalizeGenericElements(recurseChildren = true) } },
     )
 
     private fun GenericElement.normalizeElement(): GenericElement? =
-        (element as? JsonElement)?.toGenericElement() ?: this
+        if (element is JsonElement) {
+            (element as JsonElement).toGenericElement()
+        } else {
+            this
+        }
 
     @OptIn(ExperimentalSerializationApi::class)
     private fun resolveDescriptorAndSerializer(

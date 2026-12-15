@@ -50,6 +50,8 @@ data class SampleTypesDTO(
     @Contextual val amount: BigDecimal,
     val ttl: Duration,
     @Contextual val nullableDate: LocalDate? = null,
+    @JsonSchema.Default("null")
+    val optionalNote: String? = null,
 )
 
 @Serializable
